@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Research Document Compliance Checker</title>
+
+  <style>
+    body {
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f6f7fb;
+      margin: 0;
+      padding: 0;
+      color: #2c2c2c;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 40px auto;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 40px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #666;
+      margin-bottom: 35px;
+    }
+
+    .card {
+      border: 1px solid #e5e5e5;
+      border-radius: 10px;
+      padding: 25px;
+      margin-bottom: 30px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    select, input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      margin-bottom: 20px;
+    }
+
+    button {
+      background: #4f46e5;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    button:hover {
+      background: #4338ca;
+    }
+
+    .results {
+      display: none;
+    }
+
+    .score-box {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 20px;
+    }
+
+    .score {
+      flex: 1;
+      background: #f9fafb;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 5px;
+      text-align: center;
+    }
+
+    .score h3 {
+      margin-bottom: 8px;
+    }
+
+    .score-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #4f46e5;
+    }
+
+    .issues {
+      margin-top: 25px;
+    }
+
+    .issue {
+      background: #fff4f4;
+      border-left: 4px solid #ef4444;
+      padding: 12px;
+      margin-bottom: 10px;
+      border-radius: 6px;
+    }
+
+    .success {
+      background: #ecfdf5;
+      border-left: 4px solid #10b981;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 20px;
+    }
+
+    .download-btn {
+      margin-top: 25px;
+      text-align: center;
+    }
+
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <h1>Research Document Compliance Checker</h1>
+    <p class="subtitle">
+      Automatically verify IEEE & ACM formatting, structure, and references
+    </p>
+
+    <!-- UPLOAD CARD -->
+    <div class="card">
+      <label for="standardSelect">Publication Standard</label>
+      <select id="standardSelect">
+        <option value="ieee">IEEE</option>
+        <option value="acm">ACM</option>
+      </select>
+
+      <label for="fileInput">Upload Research Paper (PDF)</label>
+      <input type="file" id="fileInput" accept="application/pdf" />
+
+      <button onclick="uploadPaper()">Analyze Document</button>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="card results" id="resultsCard">
+
+      <h2 id="standardTitle"></h2>
+
+      <div class="score-box">
+        <div class="score">
+          <h3>Overall Compliance</h3>
+          <div class="score-value" id="overallScore"></div>
+        </div>
+        <div class="score">
+          <h3>Formatting</h3>
+          <div class="score-value" id="formattingScore"></div>
+        </div>
+        <div class="score">
+          <h3>Structure</h3>
+          <div class="score-value" id="structureScore"></div>
+        </div>
+        <div class="score">
+          <h3>References</h3>
+          <div class="score-value" id="referenceScore"></div>
+        </div>
+      </div>
+
+      <div class="issues" id="issuesContainer"></div>
+
+      <div class="download-btn">
+        <button onclick="downloadReport()">Download Compliance Report (PDF)</button>
+      </div>
+
+    </div>
+
+  </div>
+
+<script>
+  let lastFile = null;
+
+  async function uploadPaper() {
+    const fileInput = document.getElementById("fileInput");
+    const standard = document.getElementById("standardSelect").value;
+
+    if (!fileInput.files.length) {
+      alert("Please upload a PDF file.");
+      return;
+    }
+
+    lastFile = fileInput.files[0];
+
+    const formData = new FormData();
+    formData.append("file", lastFile);
+    formData.append("standard", standard);
+
+    const response = await fetch("http://127.0.0.1:8000/upload", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await response.json();
+    displayResults(data);
+  }
+
+  function displayResults(data) {
+    document.getElementById("resultsCard").style.display = "block";
+
+    document.getElementById("standardTitle").innerText =
+      `Compliance Report — ${data.standard}`;
+
+    document.getElementById("overallScore").innerText =
+      data.compliance_score + "%";
+
+    document.getElementById("formattingScore").innerText =
+      data.breakdown.formatting + "%";
+
+    document.getElementById("structureScore").innerText =
+      data.breakdown.structure + "%";
+
+    document.getElementById("referenceScore").innerText =
+      data.breakdown.references + "%";
+
+    const issuesContainer = document.getElementById("issuesContainer");
+    issuesContainer.innerHTML = "";
+
+    if (data.issues.length === 0) {
+      issuesContainer.innerHTML =
+        `<div class="success">No compliance issues detected.</div>`;
+    } else {
+      data.issues.forEach(issue => {
+        const div = document.createElement("div");
+        div.className = "issue";
+        div.innerText = issue;
+        issuesContainer.appendChild(div);
+      });
+    }
+  }
+
+  async function downloadReport() {
+    if (!lastFile) return;
+
+    const standard = document.getElementById("standardSelect").value;
+
+    const formData = new FormData();
+    formData.append("file", lastFile);
+    formData.append("standard", standard);
+
+    const response = await fetch(
+      "http://127.0.0.1:8000/upload-and-report",
+      {
+        method: "POST",
+        body: formData
+      }
+    );
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "compliance_report.pdf";
+    a.click();
+
+    window.URL.revokeObjectURL(url);
+  }
+</script>
+
+</body>
+</html>
